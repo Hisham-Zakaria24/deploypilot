@@ -1,0 +1,11 @@
+Order No,Cust Email,Ordered On,Total ($),Curr,Order Status,Qty,Contact #,Internal Notes
+A-1001,john.doe@acme.com,2026-11-02,"$1,200.50",usd,Shipped,2,(555) 123-4567,vip
+A-1002,PRIYA@Example.COM,11/03/2026,349.99,USD,delivered,1,555-987-6543,
+A-1003,not-an-email,2026-11-04,89,USD,pending,1,5551112222,bad email
+A-1004,sam@acme.com,Nov 5 2026,-45,USD,cancelled,1,,negative amount
+A-1005,lee@acme.com,2026-11-06,15.00,EUR,SHIPPED,three,+14155550101,qty text
+A-1002,dup@acme.com,2026-11-07,10.00,USD,pending,1,,duplicate order id
+A-1007,maria@acme.com,2026-11-08,"2,450.00",GBP,delivered,5,+442071234567,
+A-1008,,2026-11-09,60,USD,pending,1,,missing email
+A-1009,ravi@acme.com,2026-13-45,60,USD,pending,1,,bad date
+A-1010,kim@acme.com,2026-11-10,75.25,USD,refunded,1,555.222.3333,

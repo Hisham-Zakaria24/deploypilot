@@ -1,0 +1,21 @@
+{
+  "name": "customers",
+  "description": "Canonical customer master record",
+  "key": "customer_id",
+  "fields": [
+    {"name": "customer_id", "type": "string", "required": true, "unique": true,
+     "aliases": ["customer id", "client id", "account id", "cust id", "id"]},
+    {"name": "full_name", "type": "string", "required": true,
+     "aliases": ["name", "full name", "customer name", "client name", "contact name"]},
+    {"name": "email", "type": "email", "required": true, "unique": true,
+     "aliases": ["email", "email address", "e-mail", "contact email"]},
+    {"name": "phone", "type": "phone", "required": false,
+     "aliases": ["phone", "phone number", "mobile", "telephone", "contact number"]},
+    {"name": "signup_date", "type": "date", "required": false,
+     "aliases": ["signup date", "joined", "created at", "registration date", "customer since"]},
+    {"name": "is_active", "type": "bool", "required": false,
+     "aliases": ["active", "is active", "enabled", "status flag"]},
+    {"name": "lifetime_value", "type": "float", "required": false, "min": 0,
+     "aliases": ["ltv", "lifetime value", "total spend", "clv"]}
+  ]
+}

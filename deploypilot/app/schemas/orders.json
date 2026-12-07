@@ -1,0 +1,25 @@
+{
+  "name": "orders",
+  "description": "Canonical customer order record",
+  "key": "order_id",
+  "fields": [
+    {"name": "order_id", "type": "string", "required": true, "unique": true,
+     "aliases": ["order id", "order number", "order no", "po number", "invoice number", "transaction id"]},
+    {"name": "customer_email", "type": "email", "required": true,
+     "aliases": ["email", "customer email", "buyer email", "contact email", "email address"]},
+    {"name": "order_date", "type": "date", "required": true,
+     "aliases": ["order date", "ordered on", "date", "purchase date", "created at", "created date"]},
+    {"name": "amount", "type": "float", "required": true, "min": 0,
+     "aliases": ["amount", "total", "order total", "total amount", "price", "grand total", "revenue"]},
+    {"name": "currency", "type": "string", "required": false,
+     "enum": ["USD", "EUR", "GBP", "INR"],
+     "aliases": ["currency", "currency code", "ccy"]},
+    {"name": "status", "type": "string", "required": false,
+     "enum": ["pending", "shipped", "delivered", "cancelled", "refunded"],
+     "aliases": ["status", "order status", "state", "fulfillment status"]},
+    {"name": "quantity", "type": "int", "required": false, "min": 1, "max": 100000,
+     "aliases": ["quantity", "qty", "units", "item count", "number of items"]},
+    {"name": "phone", "type": "phone", "required": false,
+     "aliases": ["phone", "phone number", "mobile", "contact number", "telephone", "contact"]}
+  ]
+}

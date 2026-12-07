@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeployPilot</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b2430;--mut:#6b7686;--bd:#e2e6ec;--ac:#2f6df6;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0f141b;--card:#171e28;--tx:#e6ebf2;--mut:#93a0b3;--bd:#263040}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:14px 24px;border-bottom:1px solid var(--bd);display:flex;gap:12px;align-items:center;background:var(--card)}
+header b{font-size:17px}.wrap{display:grid;grid-template-columns:280px 1fr;gap:16px;padding:16px 24px;max-width:1300px;margin:auto}
+@media(max-width:800px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+h3{margin:0 0 10px;font-size:14px}button,select,input{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+button{cursor:pointer;background:var(--ac);color:#fff;border-color:var(--ac)}button.sec{background:var(--card);color:var(--tx);border-color:var(--bd)}
+.dep{padding:8px;border-radius:6px;cursor:pointer;border:1px solid transparent}.dep:hover,.dep.sel{border-color:var(--ac)}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--bd);color:var(--mut)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);font-size:13px;vertical-align:top}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mut{color:var(--mut)}
+.bar{height:8px;background:var(--bd);border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%}
+pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:6px;max-height:320px;overflow:auto;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+</style></head><body>
+<header><b>🛫 DeployPilot</b><span class="mut">Forward-deployed data onboarding</span></header>
+<div class="wrap">
+<aside>
+  <div class="card"><h3>New deployment</h3>
+    <div class="row"><input id="cust" placeholder="Customer"><input id="dname" placeholder="Feed name">
+    <select id="sch"><option>orders</option><option>customers</option></select><button onclick="createDep()">Create</button></div></div>
+  <div class="card"><h3>Deployments</h3><div id="list"></div></div>
+</aside>
+<main id="main"><div class="card mut">Select or create a deployment.</div></main>
+</div>
+<script>
+let cur=null, suggestion=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hdr=()=>localStorage.dp_key?{'x-api-key':localStorage.dp_key}:{};
+async function api(p,o={}){o.headers={...hdr(),...(o.headers||{})};const r=await fetch('/api'+p,o);
+  if(r.status==401&&!o._retried){const k=prompt('API key (X-API-Key)');if(k){localStorage.dp_key=k;return api(p,{...o,_retried:true})}}const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t}
+  if(!r.ok)throw new Error(typeof j==='object'?JSON.stringify(j.detail||j):j);return j}
+async function load(){const d=await api('/deployments');$('list').innerHTML=d.map(x=>
+  `<div class="dep ${cur==x.id?'sel':''}" onclick="sel(${x.id})"><b>${esc(x.customer)}</b> · ${esc(x.name)}<br>
+  <span class="pill">${x.stage}</span> <span class="mut">${x.last_quality!=null?'quality '+x.last_quality:'no runs'}</span></div>`).join('')||'<span class="mut">None yet</span>'}
+async function createDep(){try{const d=await api('/deployments',{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({customer:$('cust').value,name:$('dname').value,schema_name:$('sch').value})});await load();sel(d.id)}catch(e){alert(e.message)}}
+async function sel(id){cur=id;suggestion=null;await load();render()}
+async function render(){
+  const [d,runs,rd,audit]=await Promise.all([api('/deployments/'+cur),api('/deployments/'+cur+'/runs'),api('/deployments/'+cur+'/readiness'),api('/deployments/'+cur+'/audit')]);
+  const stages=['discovery','integration','uat','go_live','hypercare'];
+  $('main').innerHTML=`
+  <div class="card"><div class="row"><h3 style="margin:0">${esc(d.customer)} · ${esc(d.name)}</h3><span class="pill">schema: ${d.schema_name}</span>
+    <select id="stg" onchange="setStage(this.value)">${stages.map(s=>`<option ${s==d.stage?'selected':''}>${s}</option>`).join('')}</select>
+    <button class="sec" onclick="dl('/deployments/${cur}/export.csv','clean_${cur}.csv')">Export clean CSV</button>
+    <button class="sec" onclick="dl('/deployments/${cur}/readiness.md','runbook_${cur}.md')">Runbook .md</button></div>
+    <div class="mut">Webhook: POST /api/webhooks/${cur} (HMAC-SHA256, headers X-DP-Timestamp / X-DP-Signature / X-DP-Idempotency-Key)</div></div>
+  <div class="card"><h3>1 · Analyze a sample file &amp; map schema</h3>
+    <div class="row"><input type="file" id="f1"><button onclick="analyze()">Analyze</button></div><div id="map"></div></div>
+  <div class="card"><h3>2 · Run a file through the pipeline</h3>
+    <div class="row"><input type="file" id="f2"><button onclick="runFile()">Run</button></div><div id="runres"></div></div>
+  <div class="card"><h3>Readiness (${rd.report.stage}) — ${rd.report.score}% ${rd.report.ready?'<span class="ok">GO</span>':'<span class="bad">NO-GO</span>'}</h3>
+    <div class="bar"><i style="width:${rd.report.score}%;background:${rd.report.ready?'var(--ok)':'var(--warn)'}"></i></div>
+    <table>${rd.report.gates.map(g=>`<tr><td class="${g.passed?'ok':'bad'}">${g.passed?'✔':'✘'}</td><td>${esc(g.name)}</td><td class="mut">${esc(g.detail)}</td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Run history</h3><table><tr><th>#</th><th>Source</th><th>Status</th><th>Quality</th><th>Rows</th><th>Quarantined</th><th>Drift</th></tr>
+    ${runs.map(r=>`<tr><td>${r.id}</td><td>${r.source}</td><td class="${r.status=='success'?'ok':'warn'}">${r.status}</td><td>${r.quality_score}</td><td>${r.total}</td><td>${r.quarantined}</td><td>${r.drift?.severity||'-'}</td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Audit log</h3><table>${audit.slice(0,10).map(a=>`<tr><td class="mut">${a.created_at}</td><td>${a.action}</td></tr>`).join('')}</table></div>`;
+}
+async function dl(p,name){const r=await fetch('/api'+p,{headers:hdr()});if(!r.ok)return alert('Download failed');
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=name;a.click()}
+async function setStage(s){try{await api('/deployments/'+cur+'/stage',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({stage:s})})}catch(e){alert('Blocked: '+e.message)}await load();render()}
+async function analyze(){const f=$('f1').files[0];if(!f)return;const fd=new FormData();fd.append('file',f);
+  try{const r=await api('/deployments/'+cur+'/analyze',{method:'POST',body:fd});suggestion=r;const cols=Object.keys(r.profile.columns);
+  const m=r.suggestion.mappings;const names=[...Object.keys(m),...r.suggestion.unmapped_fields];
+  $('map').innerHTML=`<table><tr><th>Canonical field</th><th>Source column</th><th>Confidence</th></tr>`+names.map(n=>`<tr><td>${n}</td>
+   <td><select data-f="${n}"><option value="">— unmapped —</option>${cols.map(c=>`<option ${m[n]?.source==c?'selected':''}>${esc(c)}</option>`).join('')}</select></td>
+   <td class="${m[n]?.status=='auto'?'ok':'warn'}">${m[n]?m[n].confidence+' ('+m[n].status+')':'—'}</td></tr>`).join('')+
+   `</table><div class="row" style="margin-top:8px"><button onclick="saveMap()">Save mapping</button>
+   <span class="mut">Missing required: ${r.suggestion.missing_required.join(', ')||'none'}</span></div>`}catch(e){alert(e.message)}}
+async function saveMap(){const mapping={};document.querySelectorAll('#map select').forEach(s=>{if(s.value)mapping[s.dataset.f]=s.value});
+  try{await api('/deployments/'+cur+'/mapping',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({mapping})});alert('Mapping saved');render()}catch(e){alert(e.message)}}
+async function runFile(){const f=$('f2').files[0];if(!f)return;const fd=new FormData();fd.append('file',f);
+  try{const r=await api('/deployments/'+cur+'/runs',{method:'POST',body:fd});
+  $('runres').innerHTML=`<p><b>${r.status}</b> · quality ${r.metrics.quality_score} · ${r.metrics.clean} clean / ${r.metrics.quarantined} quarantined</p>
+  ${r.drift.findings.length?`<pre>${esc(r.drift.findings.map(x=>'['+x.severity+'] '+x.msg).join('\n'))}</pre>`:''}
+  ${r.quarantine_preview.length?`<pre>${esc(r.quarantine_preview.map(q=>'row '+q.row_number+': '+q.errors.map(e=>e.msg).join('; ')).join('\n'))}</pre>`:''}`;
+  await load()}catch(e){alert(e.message)}}
+load();
+</script></body></html>
